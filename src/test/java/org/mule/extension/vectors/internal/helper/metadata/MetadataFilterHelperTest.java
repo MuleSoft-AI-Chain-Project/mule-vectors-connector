@@ -2,6 +2,9 @@ package org.mule.extension.vectors.internal.helper.metadata;
 
 import static org.assertj.core.api.Assertions.*;
 
+import java.util.Map;
+
+import dev.langchain4j.data.document.Metadata;
 import dev.langchain4j.store.embedding.filter.Filter;
 import org.junit.jupiter.api.Test;
 
@@ -179,5 +182,34 @@ class MetadataFilterHelperTest {
     Filter filter = MetadataFilterHelper.fromExpression("(a = 1 AND b = 2) OR (c = 3 AND d = 4)");
     assertThat(filter).isNotNull();
     assertThat(filter.toString()).contains("Or").contains("And");
+  }
+
+  // The tests below check which metadata a filter matches, not only how it prints.
+
+  private static boolean matches(String expression, Map<String, Object> metadata) {
+    return MetadataFilterHelper.fromExpression(expression).test(Metadata.from(metadata));
+  }
+
+  @Test
+  void fromExpression_andAppliesEveryCondition() {
+    String expression = "groupId = 'g1' AND assetId = 'customer-api'";
+    assertThat(matches(expression, Map.of("groupId", "g1", "assetId", "customer-api"))).isTrue();
+    assertThat(matches(expression, Map.of("groupId", "g1", "assetId", "other-api"))).isFalse();
+  }
+
+  @Test
+  void fromExpression_orAppliesEveryCondition() {
+    String expression = "a = 'x' OR b = 'y' OR c = 'z'";
+    assertThat(matches(expression, Map.of("b", "y"))).isTrue();
+    assertThat(matches(expression, Map.of("c", "z"))).isTrue();
+    assertThat(matches(expression, Map.of("c", "x"))).isFalse();
+  }
+
+  @Test
+  void fromExpression_notEqualAfterAndExcludesTheRecord() {
+    // Used by [Store] Remove: a wrong field name here selects records the condition excludes.
+    String expression = "company = 'NVDA' AND status != 'active'";
+    assertThat(matches(expression, Map.of("company", "NVDA", "status", "expired"))).isTrue();
+    assertThat(matches(expression, Map.of("company", "NVDA", "status", "active"))).isFalse();
   }
 }

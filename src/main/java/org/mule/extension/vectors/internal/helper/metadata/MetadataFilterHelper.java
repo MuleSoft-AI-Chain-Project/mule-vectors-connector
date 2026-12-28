@@ -280,7 +280,7 @@ public class MetadataFilterHelper {
           if (foundOp != OperatorType.NONE) {
             validateOperatorState(operatorState, foundOp, expression);
             addCurrentTokenIfNotEmpty(parts, current);
-            i = skipOperatorAndContinue(expression, i, foundOp);
+            i += foundOp.name().length();
             continue;
           }
         }
@@ -316,16 +316,6 @@ public class MetadataFilterHelper {
       parts.add(current.toString().trim());
       current.setLength(0);
     }
-  }
-
-  private static int skipOperatorAndContinue(String expression, int currentIndex, OperatorType foundOp) {
-    int skipLength = (foundOp == OperatorType.AND ? "AND".length() : "OR".length()) - 1;
-    for (int skip = 0; skip < skipLength; skip++) {
-      if (currentIndex + skip + 1 < expression.length()) {
-        // Skip the operator characters
-      }
-    }
-    return currentIndex + skipLength;
   }
 
   private static void validateFinalParenthesesBalance(int openParens, String expression) {
