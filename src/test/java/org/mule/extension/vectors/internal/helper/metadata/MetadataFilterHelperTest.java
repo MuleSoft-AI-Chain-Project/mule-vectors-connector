@@ -232,4 +232,20 @@ class MetadataFilterHelperTest {
     assertThat(matches("CONTAINS(part_number, '007')", Map.of("part_number", "A-007-B"))).isTrue();
     assertThat(matches("CONTAINS(part_number, '007')", Map.of("part_number", "A-7-B"))).isFalse();
   }
+
+  @Test
+  void fromExpression_operatorWordInsideQuotesDoesNotChangeTheLogic() {
+    String and = "title = 'Terms or Conditions' AND tenant = 't1'";
+    assertThat(matches(and, Map.of("title", "Terms or Conditions", "tenant", "t1"))).isTrue();
+    assertThat(matches(and, Map.of("title", "Terms or Conditions", "tenant", "t2"))).isFalse();
+
+    String or = "title = 'Research and Development' OR tenant = 't1'";
+    assertThat(matches(or, Map.of("title", "Something else", "tenant", "t1"))).isTrue();
+  }
+
+  @Test
+  void fromExpression_parenthesesInsideQuotesAreIgnored() {
+    assertThat(matches("(file_name = 'a).pdf' AND tenant = 't1')", Map.of("file_name", "a).pdf", "tenant", "t1"))).isTrue();
+    assertThat(matches("file_name = 'a(.pdf' AND tenant = 't1'", Map.of("file_name", "a(.pdf", "tenant", "t2"))).isFalse();
+  }
 }

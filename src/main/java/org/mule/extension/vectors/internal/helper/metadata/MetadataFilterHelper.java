@@ -142,7 +142,12 @@ public class MetadataFilterHelper {
       return false;
     }
     int balance = 0;
+    QuoteState quoteState = new QuoteState();
     for (int i = 0; i < expression.length() - 1; i++) {
+      updateQuoteState(quoteState, expression.charAt(i));
+      if (quoteState.isInsideQuotes()) {
+        continue;
+      }
       if (expression.charAt(i) == '(') {
         balance++;
       } else if (expression.charAt(i) == ')') {
@@ -157,8 +162,13 @@ public class MetadataFilterHelper {
 
   private static OperatorType getOperatorTypeForCurrentLevel(String expression) {
     int balance = 0;
+    QuoteState quoteState = new QuoteState();
     for (int i = 0; i < expression.length(); i++) {
       char c = expression.charAt(i);
+      updateQuoteState(quoteState, c);
+      if (quoteState.isInsideQuotes()) {
+        continue;
+      }
       if (c == '(') {
         balance++;
       } else if (c == ')') {
@@ -273,7 +283,7 @@ public class MetadataFilterHelper {
       char c = expression.charAt(i);
       updateQuoteState(quoteState, c);
 
-      if (!quoteState.inSingleQuote && !quoteState.inDoubleQuote) {
+      if (!quoteState.isInsideQuotes()) {
         openParens = updateParenthesesBalance(openParens, c, expression);
 
         if (openParens == 0 && isPotentialOperatorStart(c)) {
@@ -378,6 +388,10 @@ public class MetadataFilterHelper {
 
     boolean inSingleQuote = false;
     boolean inDoubleQuote = false;
+
+    boolean isInsideQuotes() {
+      return inSingleQuote || inDoubleQuote;
+    }
   }
 
   private static void updateQuoteState(QuoteState state, char c) {
