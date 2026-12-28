@@ -102,11 +102,6 @@ public class MetadataFilterHelper {
     if (containsMatcher.matches()) {
       String field = containsMatcher.group(1);
       String valueStr = containsMatcher.group(2).trim();
-      // Handle quoted strings
-      if ((valueStr.startsWith("'") && valueStr.endsWith("'")) ||
-          (valueStr.startsWith("\"") && valueStr.endsWith("\""))) {
-        valueStr = valueStr.substring(1, valueStr.length() - 1);
-      }
       Object value = parseValue(valueStr);
       return createFilter(field, "CONTAINS", value);
     }
@@ -135,12 +130,6 @@ public class MetadataFilterHelper {
     String valueStr = remainingAfterField.substring(operatorEnd).trim();
     if (valueStr.isEmpty()) {
       throw new IllegalArgumentException(String.format("Missing value in condition: %s", expression));
-    }
-
-    // Handle quoted strings
-    if ((valueStr.startsWith("'") && valueStr.endsWith("'")) ||
-        (valueStr.startsWith("\"") && valueStr.endsWith("\""))) {
-      valueStr = valueStr.substring(1, valueStr.length() - 1);
     }
 
     // Parse value
@@ -190,7 +179,14 @@ public class MetadataFilterHelper {
     return OperatorType.NONE;
   }
 
+  /**
+   * Converts a literal to the type it is compared as. A quoted literal is always a string, even when it looks like a number:
+   * {@code '2026'} is a string and {@code 2026} is a number.
+   */
   private static Object parseValue(String value) {
+    if (isQuoted(value)) {
+      return value.substring(1, value.length() - 1);
+    }
     if (NUMBER_PATTERN.matcher(value).matches()) {
       try {
         if (value.contains(".")) {
@@ -204,6 +200,11 @@ public class MetadataFilterHelper {
       }
     }
     return value;
+  }
+
+  private static boolean isQuoted(String value) {
+    return value.length() > 1 &&
+        ((value.startsWith("'") && value.endsWith("'")) || (value.startsWith("\"") && value.endsWith("\"")));
   }
 
   private static Filter createFilter(String field, String operator, Object value) {

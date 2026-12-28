@@ -212,4 +212,24 @@ class MetadataFilterHelperTest {
     assertThat(matches(expression, Map.of("company", "NVDA", "status", "expired"))).isTrue();
     assertThat(matches(expression, Map.of("company", "NVDA", "status", "active"))).isFalse();
   }
+
+  @Test
+  void fromExpression_quotedNumberIsComparedAsString() {
+    assertThat(matches("fiscal_year = '2026'", Map.of("fiscal_year", "2026"))).isTrue();
+    assertThat(matches("fiscal_year = \"2026\"", Map.of("fiscal_year", "2026"))).isTrue();
+    assertThat(matches("version != '1.10'", Map.of("version", "1.10"))).isFalse();
+    assertThat(matches("company = 'NVDA' AND fiscal_year = '2026'", Map.of("company", "NVDA", "fiscal_year", "2026"))).isTrue();
+  }
+
+  @Test
+  void fromExpression_unquotedNumberIsComparedAsNumber() {
+    assertThat(matches("fiscal_year = 2026", Map.of("fiscal_year", 2026))).isTrue();
+    assertThat(matches("score >= 0.5", Map.of("score", 0.75))).isTrue();
+  }
+
+  @Test
+  void fromExpression_containsKeepsQuotedNumberUnchanged() {
+    assertThat(matches("CONTAINS(part_number, '007')", Map.of("part_number", "A-007-B"))).isTrue();
+    assertThat(matches("CONTAINS(part_number, '007')", Map.of("part_number", "A-7-B"))).isFalse();
+  }
 }
