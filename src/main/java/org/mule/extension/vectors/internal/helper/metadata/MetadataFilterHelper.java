@@ -102,11 +102,6 @@ public class MetadataFilterHelper {
     if (containsMatcher.matches()) {
       String field = containsMatcher.group(1);
       String valueStr = containsMatcher.group(2).trim();
-      // Handle quoted strings
-      if ((valueStr.startsWith("'") && valueStr.endsWith("'")) ||
-          (valueStr.startsWith("\"") && valueStr.endsWith("\""))) {
-        valueStr = valueStr.substring(1, valueStr.length() - 1);
-      }
       Object value = parseValue(valueStr);
       return createFilter(field, "CONTAINS", value);
     }
@@ -137,12 +132,6 @@ public class MetadataFilterHelper {
       throw new IllegalArgumentException(String.format("Missing value in condition: %s", expression));
     }
 
-    // Handle quoted strings
-    if ((valueStr.startsWith("'") && valueStr.endsWith("'")) ||
-        (valueStr.startsWith("\"") && valueStr.endsWith("\""))) {
-      valueStr = valueStr.substring(1, valueStr.length() - 1);
-    }
-
     // Parse value
     Object value = parseValue(valueStr);
     return createFilter(field, operator, value);
@@ -153,7 +142,12 @@ public class MetadataFilterHelper {
       return false;
     }
     int balance = 0;
+    QuoteState quoteState = new QuoteState();
     for (int i = 0; i < expression.length() - 1; i++) {
+      updateQuoteState(quoteState, expression.charAt(i));
+      if (quoteState.isInsideQuotes()) {
+        continue;
+      }
       if (expression.charAt(i) == '(') {
         balance++;
       } else if (expression.charAt(i) == ')') {
@@ -168,8 +162,13 @@ public class MetadataFilterHelper {
 
   private static OperatorType getOperatorTypeForCurrentLevel(String expression) {
     int balance = 0;
+    QuoteState quoteState = new QuoteState();
     for (int i = 0; i < expression.length(); i++) {
       char c = expression.charAt(i);
+      updateQuoteState(quoteState, c);
+      if (quoteState.isInsideQuotes()) {
+        continue;
+      }
       if (c == '(') {
         balance++;
       } else if (c == ')') {
@@ -190,7 +189,14 @@ public class MetadataFilterHelper {
     return OperatorType.NONE;
   }
 
+  /**
+   * Converts a literal to the type it is compared as. A quoted literal is always a string, even when it looks like a number:
+   * {@code '2026'} is a string and {@code 2026} is a number.
+   */
   private static Object parseValue(String value) {
+    if (isQuoted(value)) {
+      return value.substring(1, value.length() - 1);
+    }
     if (NUMBER_PATTERN.matcher(value).matches()) {
       try {
         if (value.contains(".")) {
@@ -204,6 +210,11 @@ public class MetadataFilterHelper {
       }
     }
     return value;
+  }
+
+  private static boolean isQuoted(String value) {
+    return value.length() > 1 &&
+        ((value.startsWith("'") && value.endsWith("'")) || (value.startsWith("\"") && value.endsWith("\"")));
   }
 
   private static Filter createFilter(String field, String operator, Object value) {
@@ -272,7 +283,7 @@ public class MetadataFilterHelper {
       char c = expression.charAt(i);
       updateQuoteState(quoteState, c);
 
-      if (!quoteState.inSingleQuote && !quoteState.inDoubleQuote) {
+      if (!quoteState.isInsideQuotes()) {
         openParens = updateParenthesesBalance(openParens, c, expression);
 
         if (openParens == 0 && isPotentialOperatorStart(c)) {
@@ -280,7 +291,7 @@ public class MetadataFilterHelper {
           if (foundOp != OperatorType.NONE) {
             validateOperatorState(operatorState, foundOp, expression);
             addCurrentTokenIfNotEmpty(parts, current);
-            i = skipOperatorAndContinue(expression, i, foundOp);
+            i += foundOp.name().length();
             continue;
           }
         }
@@ -316,16 +327,6 @@ public class MetadataFilterHelper {
       parts.add(current.toString().trim());
       current.setLength(0);
     }
-  }
-
-  private static int skipOperatorAndContinue(String expression, int currentIndex, OperatorType foundOp) {
-    int skipLength = (foundOp == OperatorType.AND ? "AND".length() : "OR".length()) - 1;
-    for (int skip = 0; skip < skipLength; skip++) {
-      if (currentIndex + skip + 1 < expression.length()) {
-        // Skip the operator characters
-      }
-    }
-    return currentIndex + skipLength;
   }
 
   private static void validateFinalParenthesesBalance(int openParens, String expression) {
@@ -387,6 +388,10 @@ public class MetadataFilterHelper {
 
     boolean inSingleQuote = false;
     boolean inDoubleQuote = false;
+
+    boolean isInsideQuotes() {
+      return inSingleQuote || inDoubleQuote;
+    }
   }
 
   private static void updateQuoteState(QuoteState state, char c) {
